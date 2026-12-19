@@ -54,6 +54,7 @@ p{margin:6px 0}
 <div id="app">
 <header>
   <div class="brand" id="home">SINAPSE</div>
+  <button class="ib" id="pauseBtn" aria-label="Pausa" style="display:none;color:#ece9ff;font-size:22px;width:40px">II</button>
   <button class="ib" id="mute" aria-label="Son"></button>
   <div id="lang"><button class="ib" id="langBtn" aria-label="Idioma"></button><div id="langList"></div></div>
 </header>
@@ -259,16 +260,16 @@ function finish(){const g=G;mode=0;bpm=110;
  const s=g.time<=par*1.05?3:g.time<=par*1.3?2:1;const old=prog.s[n],nb=!old||g.time<old.t;
  prog.s[n]={t:nb?g.time:old.t,s:Math.max(s,old?.s||0)};if(prog.u<=n)prog.u=n+1;sv("sinapse_prog",prog);
  g.res={s,nb,old};sceneStart("outro");g.parts=[]}
-function showWin(){const g=G,n=g.li+1,{s,nb,old}=g.res;
+function showWin(){const g=G,n=g.li+1,{s,nb,old}=g.res;g.score=(g.score||0)+s*250;const bp=(prog.p=prog.p||{})[n]||0,nbp=g.score>bp;if(nbp){prog.p[n]=g.score;sv("sinapse_prog",prog)}
  handlers={again:()=>start(g.li),lv:()=>levels(Math.floor(g.li/10)),next:()=>n<100?pre(n):levels(9)};
  clearHud();show(()=>`<div class="card"><div class="k">${t("level")} ${n}</div><h2>${t("win")}</h2><p>${LV(g.li).n}</p>
  <div class="stars">${stars(s)}</div><div class="big">${fmt(g.time)} s</div>
- <p style="color:var(--y)">${nb?t("newbest"):`${t("best")}: ${fmt(old.t)} s`}</p><p class="k">Na⁺ ${g.na}</p>
+ <p style="color:var(--y)">${nb?t("newbest"):`${t("best")}: ${fmt(old.t)} s`}</p><p><span class="k">${t("pts")}</span> <b style="font-size:22px;color:var(--c)">${g.score}</b> <span class="k">${nbp?"★ "+t("newbest"):t("bestpts")+": "+bp}</span></p>
  ${n<100?`<button class="btn" data-a="next">${t("next")} ›</button>`:""}
  <div class="row2"><button class="btn alt" data-a="lv">${t("levels")}</button><button class="btn alt" data-a="again">${t("again")}</button></div></div>`)}
 function gameOver(){const g=G;g.mode="win";mode=0;bpm=100;fx("over");const nb=g.count>(prog.sv||0);if(nb){prog.sv=g.count;sv("sinapse_prog",prog)}
  handlers={again:()=>start(-1),menu};
- setTimeout(()=>{clearHud();show(()=>`<div class="card"><h2 style="color:var(--p)">${t("over")}</h2><div class="big">${g.count} ${t("neurons")}</div><p>${fmt(g.time)} s · Na⁺ ${g.na}</p><p style="color:var(--y)">${nb?t("newbest"):`${t("best")}: ${prog.sv} ${t("neurons")}`}</p><div class="row2"><button class="btn alt" data-a="menu">${t("menu")}</button><button class="btn" data-a="again">${t("again")}</button></div></div>`)},900)}
+ setTimeout(()=>{clearHud();show(()=>`<div class="card"><h2 style="color:var(--p)">${t("over")}</h2><div class="big">${g.count} ${t("neurons")}</div><p>${fmt(g.time)} s · ${t("pts")} ${g.score||0}</p><p style="color:var(--y)">${nb?t("newbest"):`${t("best")}: ${prog.sv} ${t("neurons")}`}</p><div class="row2"><button class="btn alt" data-a="menu">${t("menu")}</button><button class="btn" data-a="again">${t("again")}</button></div></div>`)},900)}
 function confetti(){for(let k=0;k<90;k++)G.parts.push({x:G.x,y:RH*.8,vx:rnd(-90,90),vy:rnd(-140,20),l:rnd(.8,2),c:["#ffe14d","#3df2ff","#ff3d7f","#5dff8a"][k%4]})}
 
 /* ---------- ESCENARIOS ---------- */
@@ -445,11 +446,12 @@ const up=()=>touchX=null;cv.addEventListener("pointerup",up);cv.addEventListener
 const keys={};addEventListener("keydown",e=>{keys[e.key]=1});addEventListener("keyup",e=>{keys[e.key]=0});
 
 function hurt(amt,slow,col){const g=G;if(g.inv>0)return false;g.inv=.8;if(g.shield>0){g.shield=0;fx("shield");sparks(g.x,"#ffe14d",14);ban(t("shield"),.7);return false}
- g.slow=Math.min(g.slow,slow);g.boost=0;g.shake=.3;fx("hit");sparks(g.x,col,12);if(g.surv)g.E-=amt;return true}
+ g.slow=Math.min(g.slow,slow);g.boost=0;g.shake=.3;g.combo=0;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}fx("hit");sparks(g.x,col,12);if(g.surv)g.E-=amt;return true}
 function update(dt){const g=G;if(!g)return;
  g.parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=120*dt;p.l-=dt});g.parts=g.parts.filter(p=>p.l>0);
  g.shake=Math.max(0,g.shake-dt);g.wallCd-=dt;g.inv=Math.max(0,(g.inv||0)-dt);
  if(g.banT>0){g.banT-=dt;if(g.banT<=0)$("#ban").innerHTML=""}
+ if(g.paused)return;
  if(g.mode==="intro"||g.mode==="outro"){g.sc.t+=dt;if(g.sc.t>=g.sc.dur)sceneEnd();return}
  if(g.mode==="count"){const p=Math.ceil(g.cd);g.cd-=dt;$("#cd").textContent=g.cd>0?Math.ceil(g.cd):t("go");if(Math.ceil(g.cd)!==p&&g.cd>0)fx("beep");if(g.cd<=0){g.mode="run";fx("beep",1);setTimeout(()=>{if(G&&G.mode!=="count")$("#cd").textContent=""},500)}return}
  if(g.mode==="win")return;
@@ -470,7 +472,7 @@ function update(dt){const g=G;if(!g)return;
  g.x=clamp(g.x,3,RW-3);
  for(const it of g.items){if(it.done)continue;const dd=it.d-g.d;if(dd<-6){it.done=1;continue}
   if(Math.abs(dd)<4){const ix=trk(it.d)[0]+it.o;if(Math.abs(ix-g.x)<4.5){it.done=1;
-   if(it.k==="na"){g.na++;fx("na");if(g.surv)g.E=Math.min(100,g.E+6)}
+   if(it.k==="na"){g.na++;g.combo=(g.combo||0)+1;const m=Math.min(5,1+Math.floor(g.combo/10));g.score=(g.score||0)+10*m;fx("na");if(g.combo%10===0){ban(`${t("combo")} ×${m}`,.8);fx("jump")}if(g.surv)g.E=Math.min(100,g.E+6)}
    else if(it.k==="bl")hurt(18,.3,"#ff3d7f");
    else if(it.k==="ttx"){if(hurt(25,.3,"#ff9a3d")){g.na=Math.floor(g.na/2);ban(t("ttx"),.9)}}
    else if(it.k==="astro"){g.shield=1;fx("shield");ban(t("shield"),.7)}
@@ -484,15 +486,15 @@ function update(dt){const g=G;if(!g)return;
   b.shots.forEach(sh=>{sh.d-=(110+b.w*10)*dt;sh.x+=sh.vx*dt;if(!sh.dead&&Math.abs(sh.d-g.d)<4&&Math.abs(sh.x-g.x)<4){sh.dead=1;if(hurt(14,.4,"#ff3d7f"))g.d-=40}});b.shots=b.shots.filter(sh=>!sh.dead&&sh.d>g.d-40);
   if(Math.abs(g.d-bd)<5&&Math.abs(g.x-b.x)<12){if(hurt(16,.35,"#ff3d7f"))g.d=bd-50;else g.d=bd-20}}
  if(pd<M&&g.d>=M){const gt=g.gates.find(gt=>Math.abs(gt.x-g.x)<7);
-  if(gt&&gateOpen(g,gt)){fx("syn");sparks(g.x,"#3df2ff",24);g.ni++;g.count++;if(g.surv){g.E=Math.min(100,g.E+12);if(g.count%5===0){setSong(Math.floor(g.count/5)%10);bpm=Math.min(185,SG.bpm+g.count)}}
+  if(gt&&gateOpen(g,gt)){fx("syn");sparks(g.x,"#3df2ff",24);g.score=(g.score||0)+100;try{navigator.vibrate&&navigator.vibrate([15,30,15])}catch(e){}g.ni++;g.count++;if(g.surv){g.E=Math.min(100,g.E+12);if(g.count%5===0){setSong(Math.floor(g.count/5)%10);bpm=Math.min(185,SG.bpm+g.count)}}
    if(!g.surv&&g.ni>=g.chain.length){finish();return}
    newNeuron();ban(t("inn")+"<br>"+$("#ban").innerHTML,2);return}
   else{g.d=M-40;g.slow=.35;g.shake=.3;fx("hit");sparks(g.x,"#ff3d7f",14);ban(t("closed"),.8);if(g.surv)g.E-=15}}
  if(g.surv){g.E-=(3+g.count*.2)*dt;if(g.E<=0){g.E=0;gameOver();return}}
  g.trail.push({x:g.x,d:g.d});if(g.trail.length>14)g.trail.shift();
  if(Math.random()<dt*25)g.parts.push({x:g.x+rnd(-1,1),y:RH*.8+3,vx:rnd(-8,8),vy:rnd(40,90),l:.3,c:g.boost>0?"#5dff8a":"#3df2ff"});
- $("#hud").innerHTML=g.surv?`<span>${g.count} N</span><span style="color:var(--c)">${Math.round(g.E)}%</span><span style="color:var(--y)">Na⁺ ${g.na}</span>`
-  :`<span>${fmt(g.time)}</span><span style="color:var(--c)">${g.ni+1}/${g.chain.length}</span><span style="color:var(--y)">Na⁺ ${g.na}</span>`;
+ $("#hud").innerHTML=g.surv?`<span>${g.count} N</span><span style="color:var(--c)">${Math.round(g.E)}%</span><span style="color:var(--y)">${g.score||0}${(g.combo||0)>=10?` ×${Math.min(5,1+Math.floor(g.combo/10))}`:""}</span>`
+  :`<span>${fmt(g.time)}</span><span style="color:var(--c)">${g.ni+1}/${g.chain.length}</span><span style="color:var(--y)">${g.score||0}${(g.combo||0)>=10?` ×${Math.min(5,1+Math.floor(g.combo/10))}`:""}</span>`;
  const bar=$("#bar");if(g.surv){bar.style.width=g.E+"%";bar.style.background=g.E>50?"#5dff8a":g.E>25?"#ffe14d":"#ff3d7f"}else{bar.style.width=(clamp(g.d/(g.L+MEM),0,1)*100)+"%";bar.style.background="#5dff8a"}}
 function sparks(x,c,n){for(let k=0;k<n;k++)G.parts.push({x,y:RH*.8,vx:rnd(-60,60),vy:rnd(-70,30),l:rnd(.3,.6),c})}
 
@@ -531,14 +533,18 @@ function draw(dt,now){ctx.fillStyle="#07040f";ctx.fillRect(0,0,RW,RH);const g=G;
   b.shots.forEach(sh=>{const sy=Math.round(py-(sh.d-g.d));P(sh.x-1,sy-1,3,3,"#ff3d7f");P(sh.x,sy,1,1,"#fff")})}
  g.trail.forEach((p,k)=>{const y=py-(p.d-g.d);ctx.globalAlpha=k/g.trail.length*.8;P(p.x,y,1,2,g.boost>0?"#5dff8a":"#3df2ff")});ctx.globalAlpha=1;
  g.parts.forEach(p=>{ctx.globalAlpha=clamp(p.l*3,0,1);P(p.x,p.y,1,1,p.c)});ctx.globalAlpha=1;
+ if(g.boost>0||g.zf<.9){const c=g.boost>0?"rgba(93,255,138,.55)":"rgba(77,123,255,.4)";for(let k=0;k<10;k++){const sx=(k*37+((now/9)|0)*13)%RW,sy=((k*53+now*.6)%RH);P(sx,sy,1,6+(k%3)*4,c)}}
+ if(!g.surv&&g.li===0&&g.time<5&&g.mode==="run"){const fx2=Math.round(g.x+Math.sin(now/300)*18),fy=py+14;P(fx2-1,fy,3,5,"#ece9ff");P(fx2-2,fy+2,1,3,"#ece9ff");P(fx2+2,fy+2,1,3,"#ece9ff");P(fx2-1,fy-2,1,2,"#ece9ff")}
  if(g.mode!=="win"&&!(g.inv>0&&(now/70|0)%2)){const x=Math.round(g.x),cc=g.boost>0?"#5dff8a":(g.zf<.9?"#4d7bff":"#3df2ff");P(x,py-2,1,1,cc);P(x-1,py-1,3,1,cc);P(x-2,py,5,1,cc);P(x-1,py+1,3,1,cc);P(x,py+2,1,1,cc);P(x,py,1,1,"#fff");
   if(g.shield){const s=bl?"#ffe14d":"#fff6a8";P(x-4,py,1,1,s);P(x+4,py,1,1,s);P(x,py-4,1,1,s);P(x,py+4,1,1,s);P(x-3,py-3,1,1,s);P(x+3,py-3,1,1,s);P(x-3,py+3,1,1,s);P(x+3,py+3,1,1,s)}}
  ctx.restore()}
 
 let last=performance.now();
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw(dt,now);requestAnimationFrame(loop)}
+function loop(now){$("#pauseBtn").style.display=G&&G.mode!=="win"?"grid":"none";const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);draw(dt,now);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 $("#home").onclick=()=>{audio();menu()};
+$("#pauseBtn").onclick=e=>{e.stopPropagation();if(!G||G.mode==="win")return;G.paused=true;touchX=null;handlers={cont:()=>{G.paused=false;hide()},menu};show(()=>`<div class="card"><h2>${t("pause")}</h2><button class="btn" data-a="cont">${t("cont")}</button><button class="btn alt" data-a="menu">${t("menu")}</button></div>`)};
+addEventListener("visibilitychange",()=>{if(document.hidden&&G&&(G.mode==="run"||G.mode==="count")&&!G.paused)$("#pauseBtn").click()});
 menu();
 }
 </script>
